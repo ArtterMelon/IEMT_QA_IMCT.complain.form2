@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IMCT Quality Complaint Form</title>
+
+  <!-- React & ReactDOM (UMD) -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+  <!-- Babel for in-browser JSX compilation -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Tailwind CSS for styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Font Awesome for Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+  <style>
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    body {
+      background-color: #f3f4f6;
+      -webkit-tap-highlight-color: transparent;
+    }
+    input, select, textarea { font-size: 16px; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in { animation: fadeIn 0.18s ease-out; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // ==================================================
+    // A. I18N DICTIONARY
+    // ==================================================
+    const I18N = {
+      en: {
+        appTitle: "IMCT Quality Complaint Form",
+        navComplaint: "Complaint Form",
+        navScopeLot: "Scope Lot / Re-check",
+        navPreview: "Preview",
+        navTemplate: "Template",
+        freeTextNote: "Free-text input will not be automatically translated. Only headings, labels, statuses, and fixed messages are translated.",
+        clearBtn: "Clear Form",
+        copyBtn: "Copy to LINE",
+        copied: "Copied!",
+        confirmClear: "Are you sure you want to clear the form?",
+        selectSeverity: "-- Select Severity --",
+        selectStatus: "-- Select Status --",
+        copyBlankTemplate: "Copy Blank Template",
+
+        compHeader: "Customer Complaint Notification",
+        caseId: "Case ID / Claim No.",
+        place: "Place (Line/Process)",
+        infoDate: "Info Date",
+        reporterName: "Reporter Name",
+        engineModel: "Engine Model",
+        lotNoBatch: "Lot No. / Batch",
+        severity: "Severity",
+        currentStatus: "Current Status",
+        abnormalSymptoms: "Customer Abnormal Symptoms",
+        requestDetail: "Request Detail / Action Required",
+
+        sevCritical: "Critical",
+        sevCriticalDesc: "Production stop / customer stop receiving (Urgent within 1 hour)",
+        sevMajor: "Major",
+        sevMajorDesc: "Impact to next lot or delivery (Important within 4 hours)",
+        sevMinor: "Minor",
+        sevMinorDesc: "Can be corrected in next cycle (Normal route within 1 day)",
+
+        scopeConfirmation: "1. Scope Lot Confirmation",
+        affectedQty: "Affected quantity (pcs)",
+        affectedLotCount: "Affected lot(s)",
+
+        fgStockRecheck: "2. FG Stock Re-check",
+        recheckStatus: "Re-check status",
+        checkedQty: "Checked quantity (pcs)",
+        okQty: "OK quantity (pcs)",
+        ngQty: "NG quantity (pcs)",
+
+        fgShipmentInfo: "3. FG Shipment / Breakpoint Information",
+        orderNo: "Order No.",
+        partNo: "Part No.",
+        dueDate: "Due date",
+        dueTime: "Due time",
+        qty: "Quantity (pcs)",
+        markId: "Mark identification for re-checked parts",
+
+        compStockRecheck: "4. Component Stock Re-check",
+        compSupplyInfo: "5. Component Supply / Breakpoint Information",
+        compLotNo: "Lot No.",
+
+        statusCompleted: "Completed",
+        statusOnGoing: "On-going",
+        statusNotStarted: "Not yet started",
+
+        qtyWarning: "⚠️ OK + NG quantity is greater than checked quantity. Please confirm.",
+
+        templateTabTitle: "Standard Templates & Guidelines",
+        complaintTemplate: "Customer Complaint Template",
+        scopeTemplate: "Scope Lot / Re-check Template",
+        guidelineSla: "SLA / Severity Guideline",
+        guidelineUsage: "Usage Guideline"
+      },
+      th: {
+        appTitle: "แบบฟอร์มแจ้งปัญหาด้านคุณภาพ IMCT",
+        navComplaint: "ฟอร์มแจ้งปัญหา",
+        navScopeLot: "Scope Lot / สรุป Re-check",
+        navPreview: "ดูตัวอย่าง",
+        navTemplate: "เทมเพลต",
+        freeTextNote: "ข้อความที่ผู้ใช้พิมพ์เองจะไม่ถูกแปลอัตโนมัติ ระบบจะแปลเฉพาะหัวข้อ ป้ายกำกับ สถานะ และข้อความมาตรฐาน",
+        clearBtn: "ล้างข้อมูล",
+        copyBtn: "คัดลอกลง LINE",
+        copied: "คัดลอกแล้ว!",
+        confirmClear: "คุณแน่ใจหรือไม่ที่จะล้างข้อมูลในฟอร์มนี้?",
+        selectSeverity: "-- เลือกระดับความรุนแรง --",
+        selectStatus: "-- เลือกสถานะ --",
+        copyBlankTemplate: "คัดลอกเทมเพลตเปล่า",
+
+        compHeader: "แจ้งปัญหาด้านคุณภาพจากลูกค้า",
+        caseId: "หมายเลขเคส / Claim No.",
+        place: "สถานที่ (ไลน์/กระบวนการ)",
+        infoDate: "วันที่รับแจ้ง",
+        reporterName: "ชื่อผู้รายงาน",
+        engineModel: "รุ่นเครื่องยนต์",
+        lotNoBatch: "Lot No. / Batch",
+        severity: "ระดับความรุนแรง",
+        currentStatus: "สถานะปัจจุบัน",
+        abnormalSymptoms: "รายละเอียดข้อมูลปัญหา/อาการผิดปกติ",
+        requestDetail: "ข้อเรียกร้อง / การดำเนินการที่ต้องการ",
+
+        sevCritical: "Critical",
+        sevCriticalDesc: "หยุดสายการผลิต / ลูกค้าหยุดรับ (ด่วนภายใน 1 ชั่วโมง)",
+        sevMajor: "Major",
+        sevMajorDesc: "กระทบการส่งมอบหรือล็อตถัดไป (สำคัญภายใน 4 ชั่วโมง)",
+        sevMinor: "Minor",
+        sevMinorDesc: "แก้ไขได้ในรอบถัดไป (ปกติภายใน 1 วัน)",
+
+        scopeConfirmation: "1. การยืนยัน Scope Lot",
+        affectedQty: "จำนวนที่ได้รับผลกระทบ (ชิ้น)",
+        affectedLotCount: "จำนวนล็อตที่ได้รับผลกระทบ",
+
+        fgStockRecheck: "2. การ Re-check FG Stock",
+        recheckStatus: "สถานะการ Re-check",
+        checkedQty: "จำนวนที่ตรวจสอบแล้ว (ชิ้น)",
+        okQty: "จำนวน OK (ชิ้น)",
+        ngQty: "จำนวน NG (ชิ้น)",
+
+        fgShipmentInfo: "3. ข้อมูล FG Shipment / Breakpoint",
+        orderNo: "Order No.",
+        partNo: "Part No.",
+        dueDate: "Due date",
+        dueTime: "Due time",
+        qty: "จำนวน (ชิ้น)",
+        markId: "Mark identification สำหรับชิ้นงานที่ Re-check แล้ว",
+
+        compStockRecheck: "4. การ Re-check Component Stock",
+        compSupplyInfo: "5. ข้อมูล Component Supply / Breakpoint",
+        compLotNo: "Lot No.",
+
+        statusCompleted: "ดำเนินการเสร็จสิ้น",
+        statusOnGoing: "อยู่ระหว่างดำเนินการ",
+        statusNotStarted: "ยังไม่เริ่มดำเนินการ",
+
+        qtyWarning: "⚠️ จำนวน OK + NG มากกว่าจำนวนที่ตรวจสอบ กรุณายืนยันข้อมูล",
+
+        templateTabTitle: "เทมเพลตมาตรฐานและข้อแนะนำ",
+        complaintTemplate: "เทมเพลตแจ้งปัญหา",
+        scopeTemplate: "เทมเพลต Scope Lot / Re-check",
+        guidelineSla: "ข้อกำหนด SLA / ระดับความรุนแรง",
+        guidelineUsage: "คำแนะนำการใช้งาน"
+      },
+      jp: {
+        appTitle: "IMCT 品質苦情通知フォーム",
+        navComplaint: "苦情フォーム",
+        navScopeLot: "Scope Lot / 再確認サマリー",
+        navPreview: "プレビュー",
+        navTemplate: "テンプレート",
+        freeTextNote: "自由入力欄の内容は自動翻訳されません。見出し、ラベル、ステータス、定型文のみ翻訳されます。",
+        clearBtn: "クリア",
+        copyBtn: "LINEにコピー",
+        copied: "コピーしました!",
+        confirmClear: "フォームの入力内容をクリアしてもよろしいですか？",
+        selectSeverity: "-- 重要度を選択 --",
+        selectStatus: "-- ステータスを選択 --",
+        copyBlankTemplate: "空テンプレートをコピー",
+
+        compHeader: "顧客苦情通知",
+        caseId: "ケースID / クレーム番号",
+        place: "発生場所 (ライン/工程)",
+        infoDate: "情報受領日",
+        reporterName: "報告者名",
+        engineModel: "エンジンモデル",
+        lotNoBatch: "ロット番号 / バッチ",
+        severity: "重要度",
+        currentStatus: "現在のステータス",
+        abnormalSymptoms: "顧客の異常症状 / 詳細",
+        requestDetail: "要求事項 / 必要な対応",
+
+        sevCritical: "Critical",
+        sevCriticalDesc: "生産停止 / 顧客受入停止 (1時間以内の緊急対応)",
+        sevMajor: "Major",
+        sevMajorDesc: "次ロットまたは納入に影響 (4時間以内の重要対応)",
+        sevMinor: "Minor",
+        sevMinorDesc: "次回対応可能 (1日以内の通常対応)",
+
+        scopeConfirmation: "1. Scope Lot 確認",
+        affectedQty: "影響数量 (pcs)",
+        affectedLotCount: "影響ロット数",
+
+        fgStockRecheck: "2. FG在庫品の再確認",
+        recheckStatus: "再確認ステータス",
+        checkedQty: "確認数量 (pcs)",
+        okQty: "OK数量 (pcs)",
+        ngQty: "NG数量 (pcs)",
+
+        fgShipmentInfo: "3. FG出荷 / Breakpoint 情報",
+        orderNo: "Order No.",
+        partNo: "Part No.",
+        dueDate: "Due date",
+        dueTime: "Due time",
+        qty: "数量 (pcs)",
+        markId: "再確認済み部品の識別マーク",
+
+        compStockRecheck: "4. Component在庫品の再確認",
+        compSupplyInfo: "5. Component供給 / Breakpoint 情報",
+        compLotNo: "Lot No.",
+
+        statusCompleted: "完了",
+        statusOnGoing: "実施中",
+        statusNotStarted: "未着手",
+
+        qtyWarning: "⚠️ OK数量 + NG数量が確認数量を超えています。内容を確認してください。",
+
+        templateTabTitle: "標準テンプレートとガイドライン",
+        complaintTemplate: "顧客苦情テンプレート",
+        scopeTemplate: "Scope Lot / 再確認テンプレート",
+        guidelineSla: "SLA / 重要度ガイドライン",
+        guidelineUsage: "使用ガイドライン"
+      }
+    };
+
+    // ==================================================
+    // B. HELPER FUNCTIONS
+    // ==================================================
+    const safeJsonParse = (value, fallback) => {
+      try { return value ? JSON.parse(value) : fallback; }
+      catch { return fallback; }
+    };
+
+    const translateStatus = (lang, status) => {
+      const statusKey = {
+        "Completed": "statusCompleted",
+        "On-going": "statusOnGoing",
+        "Not yet started": "statusNotStarted"
+      }[status];
+      return statusKey ? I18N[lang][statusKey] : (status || "-");
+    };
+
+    const severityDescriptionKey = (severity) => {
+      const map = {
+        critical: "sevCriticalDesc",
+        major: "sevMajorDesc",
+        minor: "sevMinorDesc"
+      };
+      return map[severity];
+    };
+
+    // ==================================================
+    // C. GENERATOR FUNCTIONS
+    // ==================================================
+    const generateComplaintText = (lang, data, t) => {
+      const val = (v) => v ? v : "-";
+      const sevKey = severityDescriptionKey(data.severity);
+      const sevText = data.severity && sevKey
+        ? `[${data.severity.toUpperCase()}] ${t(sevKey)}`
+        : "-";
+      const statusText = translateStatus(lang, data.currentStatus);
+
+      let header = "IMCT Customer Complaint NOTIFICATION";
+      if (lang === "th") header = "แจ้งปัญหาด้านคุณภาพจากลูกค้า IMCT";
+      if (lang === "jp") header = "IMCT 顧客苦情通知";
+
+      return `🚨 ${header}
+━━━━━━━━━━━━━━━━━━━━━━
+${t('caseId')}: ${val(data.caseId)}
+${t('severity')}: ${sevText}
+${t('currentStatus')}: ${statusText}
+
+📍 ${t('place')}: ${val(data.place)}
+📅 ${t('infoDate')}: ${val(data.infoDate)}
+👤 ${t('reporterName')}: ${val(data.reporterName)}
+⚙️ ${t('engineModel')}: ${val(data.engineModel)}
+📦 ${t('lotNoBatch')}: ${val(data.lotNoBatch)}
+
+📝 ${t('abnormalSymptoms')}:
+${val(data.abnormalSymptoms)}
+
+🛠️ ${t('requestDetail')}:
+${val(data.requestDetail)}`;
+    };
+
+    const generateScopeLotText = (lang, data) => {
+      const val = (v) => v ? v : "-";
+      const getStatus = (s) => translateStatus(lang, s);
+
+      if (lang === 'en') {
+        return `🟦 Scope Lot / Re-check Summary
+━━━━━━━━━━━━━━━━━━━━━━
+
+Scope lot caused by suspected defective part / process abnormality is under confirmation.
+
+Affected quantity: ${val(data.affectedQty)} pcs
+Affected lot: ${val(data.affectedLotCount)} lot(s)
+
+📦 FG Stock Re-check
+FG stock parts are being re-checked before shipment.
+Re-check status: ${getStatus(data.fgRecheckStatus)}
+Checked quantity: ${val(data.fgCheckedQty)} pcs
+OK quantity: ${val(data.fgOkQty)} pcs
+NG quantity: ${val(data.fgNgQty)} pcs
+
+Breakpoint will be set after completion of FG stock re-check before shipment.
+
+Order No.: ${val(data.fgOrderNo)}
+Part No.: ${val(data.fgPartNo)}
+Due date: ${val(data.fgDueDate)}
+Due time: ${val(data.fgDueTime)}
+Quantity: ${val(data.fgQty)} pcs
+Mark identification for re-checked parts: ${val(data.fgMarkIdentification)}
+
+🔧 Component Stock Re-check
+Component stock parts are also being re-checked before supply to IE line.
+Re-check status: ${getStatus(data.componentRecheckStatus)}
+Checked quantity: ${val(data.componentCheckedQty)} pcs
+OK quantity: ${val(data.componentOkQty)} pcs
+NG quantity: ${val(data.componentNgQty)} pcs
+
+Breakpoint will be set after completion of component stock re-check before supply to IE line.
+
+Lot No.: ${val(data.componentLotNo)}
+Part No.: ${val(data.componentPartNo)}
+Quantity: ${val(data.componentQty)} pcs
+Mark identification for re-checked parts: ${val(data.componentMarkIdentification)}`;
+      }
+
+      if (lang === 'th') {
+        return `🟦 สรุป Scope Lot / การ Re-check
+━━━━━━━━━━━━━━━━━━━━━━
+
+Scope lot ที่เกิดจากชิ้นส่วนต้องสงสัย / ความผิดปกติของกระบวนการ อยู่ระหว่างการยืนยัน
+
+จำนวนที่ได้รับผลกระทบ: ${val(data.affectedQty)} ชิ้น
+จำนวนล็อตที่ได้รับผลกระทบ: ${val(data.affectedLotCount)} ล็อต
+
+📦 การ Re-check FG Stock
+ชิ้นส่วน FG stock อยู่ระหว่างการ Re-check ก่อนการส่งมอบ
+สถานะการ Re-check: ${getStatus(data.fgRecheckStatus)}
+จำนวนที่ตรวจสอบแล้ว: ${val(data.fgCheckedQty)} ชิ้น
+จำนวน OK: ${val(data.fgOkQty)} ชิ้น
+จำนวน NG: ${val(data.fgNgQty)} ชิ้น
+
+Breakpoint จะถูกกำหนดหลังจาก Re-check FG stock เสร็จสิ้นก่อนการส่งมอบ
+
+Order No.: ${val(data.fgOrderNo)}
+Part No.: ${val(data.fgPartNo)}
+Due date: ${val(data.fgDueDate)}
+Due time: ${val(data.fgDueTime)}
+จำนวน: ${val(data.fgQty)} ชิ้น
+Mark identification สำหรับชิ้นงานที่ Re-check แล้ว: ${val(data.fgMarkIdentification)}
+
+🔧 การ Re-check Component Stock
+ชิ้นส่วน Component stock อยู่ระหว่างการ Re-check ก่อนส่งเข้า IE line
+สถานะการ Re-check: ${getStatus(data.componentRecheckStatus)}
+จำนวนที่ตรวจสอบแล้ว: ${val(data.componentCheckedQty)} ชิ้น
+จำนวน OK: ${val(data.componentOkQty)} ชิ้น
+จำนวน NG: ${val(data.componentNgQty)} ชิ้น
+
+Breakpoint จะถูกกำหนดหลังจาก Re-check component stock เสร็จสิ้นก่อนส่งเข้า IE line
+
+Lot No.: ${val(data.componentLotNo)}
+Part No.: ${val(data.componentPartNo)}
+จำนวน: ${val(data.componentQty)} ชิ้น
+Mark identification สำหรับชิ้นงานที่ Re-check แล้ว: ${val(data.componentMarkIdentification)}`;
+      }
+
+      return `🟦 Scope Lot / 再確認サマリー
+━━━━━━━━━━━━━━━━━━━━━━
+
+疑わしい不具合部品 / 工程異常に起因するScope lotは現在確認中です。
+
+影響数量: ${val(data.affectedQty)} pcs
+影響ロット数: ${val(data.affectedLotCount)} lot(s)
+
+📦 FG在庫品の再確認
+FG在庫品は出荷前に再確認を実施しています。
+再確認ステータス: ${getStatus(data.fgRecheckStatus)}
+確認数量: ${val(data.fgCheckedQty)} pcs
+OK数量: ${val(data.fgOkQty)} pcs
+NG数量: ${val(data.fgNgQty)} pcs
+
+Breakpointは、出荷前のFG在庫品再確認完了後に設定します。
+
+Order No.: ${val(data.fgOrderNo)}
+Part No.: ${val(data.fgPartNo)}
+Due date: ${val(data.fgDueDate)}
+Due time: ${val(data.fgDueTime)}
+数量: ${val(data.fgQty)} pcs
+再確認済み部品の識別マーク: ${val(data.fgMarkIdentification)}
+
+🔧 Component在庫品の再確認
+Component在庫品もIE lineへ供給する前に再確認を実施しています。
+再確認ステータス: ${getStatus(data.componentRecheckStatus)}
+確認数量: ${val(data.componentCheckedQty)} pcs
+OK数量: ${val(data.componentOkQty)} pcs
+NG数量: ${val(data.componentNgQty)} pcs
+
+Breakpointは、IE line供給前のComponent在庫品再確認完了後に設定します。
+
+Lot No.: ${val(data.componentLotNo)}
+Part No.: ${val(data.componentPartNo)}
+数量: ${val(data.componentQty)} pcs
+再確認済み部品の識別マーク: ${val(data.componentMarkIdentification)}`;
+    };
+
+    // ==================================================
+    // D. MAIN REACT APP
+    // ==================================================
+    const App = () => {
+      const [lang, setLang] = useState(() => localStorage.getItem('i18n_lang') || 'en');
+      const [activeTab, setActiveTab] = useState('complaint');
+
+      useEffect(() => { localStorage.setItem('i18n_lang', lang); }, [lang]);
+      const t = (key) => I18N[lang]?.[key] || I18N.en[key] || key;
+
+      const defaultComplaint = {
+        caseId: "",
+        place: "",
+        infoDate: "",
+        reporterName: "",
+        engineModel: "",
+        lotNoBatch: "",
+        severity: "",
+        currentStatus: "",
+        abnormalSymptoms: "",
+        requestDetail: ""
+      };
+
+      const [complaintForm, setComplaintForm] = useState(() =>
+        safeJsonParse(localStorage.getItem('complaintForm'), defaultComplaint)
+      );
+
+      const defaultScope = {
+        affectedQty: "",
+        affectedLotCount: "",
+        fgRecheckStatus: "",
+        fgCheckedQty: "",
+        fgOkQty: "",
+        fgNgQty: "",
+        fgOrderNo: "",
+        fgPartNo: "",
+        fgDueDate: "",
+        fgDueTime: "",
+        fgQty: "",
+        fgMarkIdentification: "",
+        componentRecheckStatus: "",
+        componentCheckedQty: "",
+        componentOkQty: "",
+        componentNgQty: "",
+        componentLotNo: "",
+        componentPartNo: "",
+        componentQty: "",
+        componentMarkIdentification: ""
+      };
+
+      const [scopeForm, setScopeForm] = useState(() =>
+        safeJsonParse(localStorage.getItem('scopeForm'), defaultScope)
+      );
+
+      useEffect(() => localStorage.setItem('complaintForm', JSON.stringify(complaintForm)), [complaintForm]);
+      useEffect(() => localStorage.setItem('scopeForm', JSON.stringify(scopeForm)), [scopeForm]);
+
+      const handleComplaintChange = (e) => setComplaintForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
+      const handleScopeChange = (e) => setScopeForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
+
+      const clearComplaint = () => { if (confirm(t('confirmClear'))) setComplaintForm(defaultComplaint); };
+      const clearScope = () => { if (confirm(t('confirmClear'))) setScopeForm(defaultScope); };
+
+      const copyText = async (text, btnElement) => {
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            textArea.setAttribute("readonly", "");
+            textArea.style.position = "fixed";
+            textArea.style.left = "-9999px";
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textArea);
+          }
+
+          const originalText = btnElement.innerHTML;
+          const originalClassName = btnElement.className;
+          btnElement.innerHTML = `<i class="fa-solid fa-check mr-2"></i>${t('copied')}`;
+          btnElement.className = originalClassName
+            .replace(/bg-(blue|indigo|gray)-\d+/g, 'bg-green-600')
+            .replace(/hover:bg-(blue|indigo|gray)-\d+/g, 'hover:bg-green-700');
+
+          setTimeout(() => {
+            btnElement.innerHTML = originalText;
+            btnElement.className = originalClassName;
+          }, 1800);
+        } catch (err) {
+          alert("Failed to copy text: " + err);
+        }
+      };
+
+      const isQtyWarning = (ok, ng, checked) => {
+        if (checked === "") return false;
+        return Number(ok || 0) + Number(ng || 0) > Number(checked || 0);
+      };
+
+      const fgWarning = isQtyWarning(scopeForm.fgOkQty, scopeForm.fgNgQty, scopeForm.fgCheckedQty);
+      const compWarning = isQtyWarning(scopeForm.componentOkQty, scopeForm.componentNgQty, scopeForm.componentCheckedQty);
+
+      const InputGroup = ({ label, name, value, onChange, type = "text", placeholder = "" }) => (
+        <div className="mb-4">
+          <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
+          {type === "textarea" ? (
+            <textarea
+              name={name}
+              value={value}
+              onChange={onChange}
+              rows="3"
+              placeholder={placeholder}
+              className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+            ></textarea>
+          ) : (
+            <input
+              type={type}
+              name={name}
+              value={value}
+              onChange={onChange}
+              placeholder={placeholder}
+              min={type === "number" ? "0" : undefined}
+              className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+            />
+          )}
+        </div>
+      );
+
+      return (
+        <div className="max-w-3xl mx-auto pb-12">
+          {/* Header & Language Selector */}
+          <div className="bg-white shadow-sm sticky top-0 z-10">
+            <div className="px-4 py-3 flex justify-between items-center flex-wrap gap-2">
+              <h1 className="text-lg font-bold text-gray-800">
+                <i className="fa-solid fa-clipboard-check text-blue-600 mr-2"></i>
+                IMCT QA
+              </h1>
+              <div className="flex bg-gray-100 rounded-lg p-1">
+                {['th', 'en', 'jp'].map(l => (
+                  <button
+                    key={l}
+                    onClick={() => setLang(l)}
+                    className={`px-3 py-1 text-sm font-medium rounded-md transition ${lang === l ? 'bg-white shadow-sm text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
+                  >
+                    {l.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Navigation Tabs */}
+            <div className="flex overflow-x-auto hide-scrollbar px-2 border-t border-gray-100 bg-white">
+              {[
+                { id: 'complaint', icon: 'fa-file-lines', label: t('navComplaint') },
+                { id: 'scopeLot', icon: 'fa-box-open', label: t('navScopeLot') },
+                { id: 'preview', icon: 'fa-eye', label: t('navPreview') },
+                { id: 'template', icon: 'fa-copy', label: t('navTemplate') }
+              ].map(tab => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex-shrink-0 px-4 py-3 text-sm font-medium border-b-2 transition whitespace-nowrap ${activeTab === tab.id ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+                >
+                  <i className={`fa-solid ${tab.icon} mr-2`}></i>{tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Helper Banner */}
+          <div className="bg-blue-50 text-blue-800 text-xs px-4 py-2 flex items-start mx-4 mt-4 rounded-lg">
+            <i className="fa-solid fa-circle-info mt-0.5 mr-2 flex-shrink-0"></i>
+            <span>{t('freeTextNote')}</span>
+          </div>
+
+          {/* Content Area */}
+          <div className="p-4">
+            {/* ==================== COMPLAINT FORM ==================== */}
+            {activeTab === 'complaint' && (
+              <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-5 animate-fade-in">
+                <div className="flex justify-between items-center mb-4 pb-2 border-b border-gray-100">
+                  <h2 className="text-lg font-bold text-gray-800">{t('compHeader')}</h2>
+                  <button onClick={clearComplaint} className="text-gray-400 hover:text-red-500 text-sm">
+                    <i className="fa-solid fa-trash-can mr-1"></i>{t('clearBtn')}
+                  </button>
+                </div>
+
+                <InputGroup label={t('caseId')} name="caseId" value={complaintForm.caseId} onChange={handleComplaintChange} placeholder="e.g. IMCT-20260521-001" />
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4">
+                  <InputGroup label={t('place')} name="place" value={complaintForm.place} onChange={handleComplaintChange} />
+                  <InputGroup label={t('infoDate')} name="infoDate" type="date" value={complaintForm.infoDate} onChange={handleComplaintChange} />
+                  <InputGroup label={t('reporterName')} name="reporterName" value={complaintForm.reporterName} onChange={handleComplaintChange} />
+                  <InputGroup label={t('engineModel')} name="engineModel" value={complaintForm.engineModel} onChange={handleComplaintChange} />
+                  <InputGroup label={t('lotNoBatch')} name="lotNoBatch" value={complaintForm.lotNoBatch} onChange={handleComplaintChange} />
+                </div>
+
+                <div className="mb-4">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('severity')}</label>
+                  <select
+                    name="severity"
+                    value={complaintForm.severity}
+                    onChange={handleComplaintChange}
+                    className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500 bg-white"
+                  >
+                    <option value="">{t('selectSeverity')}</option>
+                    <option value="critical">Critical: {t('sevCriticalDesc')}</option>
+                    <option value="major">Major: {t('sevMajorDesc')}</option>
+                    <option value="minor">Minor: {t('sevMinorDesc')}</option>
+                  </select>
+                </div>
+
+                <div className="mb-4">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('currentStatus')}</label>
+                  <select
+                    name="currentStatus"
+                    value={complaintForm.currentStatus}
+                    onChange={handleComplaintChange}
+                    className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500 bg-white"
+                  >
+                    <option value="">{t('selectStatus')}</option>
+                    <option value="Completed">{t('statusCompleted')}</option>
+                    <option value="On-going">{t('statusOnGoing')}</option>
+                    <option value="Not yet started">{t('statusNotStarted')}</option>
+                  </select>
+                </div>
+
+                <InputGroup label={t('abnormalSymptoms')} name="abnormalSymptoms" type="textarea" value={complaintForm.abnormalSymptoms} onChange={handleComplaintChange} />
+                <InputGroup label={t('requestDetail')} name="requestDetail" type="textarea" value={complaintForm.requestDetail} onChange={handleComplaintChange} />
+              </div>
+            )}
+
+            {/* ==================== SCOPE LOT FORM ==================== */}
+            {activeTab === 'scopeLot' && (
+              <div className="space-y-4 animate-fade-in">
+                <div className="flex justify-end px-2">
+                  <button onClick={clearScope} className="text-gray-400 hover:text-red-500 text-sm">
+                    <i className="fa-solid fa-trash-can mr-1"></i>{t('clearBtn')}
+                  </button>
+                </div>
+
+                {/* Section 1 */}
+                <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+                  <h3 className="text-md font-bold text-blue-700 mb-3 pb-2 border-b border-gray-100">{t('scopeConfirmation')}</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <InputGroup label={t('affectedQty')} name="affectedQty" type="number" value={scopeForm.affectedQty} onChange={handleScopeChange} />
+                    <InputGroup label={t('affectedLotCount')} name="affectedLotCount" type="number" value={scopeForm.affectedLotCount} onChange={handleScopeChange} />
+                  </div>
+                </div>
+
+                {/* Section 2 & 3: FG */}
+                <div className="bg-white rounded-xl shadow-sm border border-l-4 border-l-indigo-500 border-gray-100 p-5">
+                  <h3 className="text-md font-bold text-indigo-700 mb-3">{t('fgStockRecheck')}</h3>
+                  <div className="mb-4">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">{t('recheckStatus')}</label>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      {['Completed', 'On-going', 'Not yet started'].map(status => (
+                        <label
+                          key={status}
+                          className={`flex-1 border rounded-lg p-2 text-center cursor-pointer transition ${scopeForm.fgRecheckStatus === status ? 'bg-indigo-50 border-indigo-500 text-indigo-700 font-medium' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}
+                        >
+                          <input type="radio" name="fgRecheckStatus" value={status} checked={scopeForm.fgRecheckStatus === status} onChange={handleScopeChange} className="hidden" />
+                          {translateStatus(lang, status)}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <InputGroup label={t('checkedQty')} name="fgCheckedQty" type="number" value={scopeForm.fgCheckedQty} onChange={handleScopeChange} />
+                    <InputGroup label={t('okQty')} name="fgOkQty" type="number" value={scopeForm.fgOkQty} onChange={handleScopeChange} />
+                    <InputGroup label={t('ngQty')} name="fgNgQty" type="number" value={scopeForm.fgNgQty} onChange={handleScopeChange} />
+                  </div>
+                  {fgWarning && <p className="text-red-500 text-sm mt-1 mb-4">{t('qtyWarning')}</p>}
+
+                  <h3 className="text-md font-bold text-indigo-700 mt-6 mb-3 border-t border-gray-100 pt-4">{t('fgShipmentInfo')}</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <InputGroup label={t('orderNo')} name="fgOrderNo" value={scopeForm.fgOrderNo} onChange={handleScopeChange} />
+                    <InputGroup label={t('partNo')} name="fgPartNo" value={scopeForm.fgPartNo} onChange={handleScopeChange} />
+                    <InputGroup label={t('dueDate')} name="fgDueDate" type="date" value={scopeForm.fgDueDate} onChange={handleScopeChange} />
+                    <InputGroup label={t('dueTime')} name="fgDueTime" type="time" value={scopeForm.fgDueTime} onChange={handleScopeChange} />
+                    <InputGroup label={t('qty')} name="fgQty" type="number" value={scopeForm.fgQty} onChange={handleScopeChange} />
+                    <InputGroup label={t('markId')} name="fgMarkIdentification" value={scopeForm.fgMarkIdentification} onChange={handleScopeChange} />
+                  </div>
+                </div>
+
+                {/* Section 4 & 5: Component */}
+                <div className="bg-white rounded-xl shadow-sm border border-l-4 border-l-teal-500 border-gray-100 p-5">
+                  <h3 className="text-md font-bold text-teal-700 mb-3">{t('compStockRecheck')}</h3>
+                  <div className="mb-4">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">{t('recheckStatus')}</label>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      {['Completed', 'On-going', 'Not yet started'].map(status => (
+                        <label
+                          key={status}
+                          className={`flex-1 border rounded-lg p-2 text-center cursor-pointer transition ${scopeForm.componentRecheckStatus === status ? 'bg-teal-50 border-teal-500 text-teal-700 font-medium' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}
+                        >
+                          <input type="radio" name="componentRecheckStatus" value={status} checked={scopeForm.componentRecheckStatus === status} onChange={handleScopeChange} className="hidden" />
+                          {translateStatus(lang, status)}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <InputGroup label={t('checkedQty')} name="componentCheckedQty" type="number" value={scopeForm.componentCheckedQty} onChange={handleScopeChange} />
+                    <InputGroup label={t('okQty')} name="componentOkQty" type="number" value={scopeForm.componentOkQty} onChange={handleScopeChange} />
+                    <InputGroup label={t('ngQty')} name="componentNgQty" type="number" value={scopeForm.componentNgQty} onChange={handleScopeChange} />
+                  </div>
+                  {compWarning && <p className="text-red-500 text-sm mt-1 mb-4">{t('qtyWarning')}</p>}
+
+                  <h3 className="text-md font-bold text-teal-700 mt-6 mb-3 border-t border-gray-100 pt-4">{t('compSupplyInfo')}</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <InputGroup label={t('compLotNo')} name="componentLotNo" value={scopeForm.componentLotNo} onChange={handleScopeChange} />
+                    <InputGroup label={t('partNo')} name="componentPartNo" value={scopeForm.componentPartNo} onChange={handleScopeChange} />
+                    <InputGroup label={t('qty')} name="componentQty" type="number" value={scopeForm.componentQty} onChange={handleScopeChange} />
+                    <InputGroup label={t('markId')} name="componentMarkIdentification" value={scopeForm.componentMarkIdentification} onChange={handleScopeChange} />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ==================== PREVIEW TAB ==================== */}
+            {activeTab === 'preview' && (
+              <div className="space-y-6 animate-fade-in">
+                {/* Complaint Preview Card */}
+                <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                  <div className="bg-gray-50 px-4 py-3 border-b border-gray-100 flex justify-between items-center">
+                    <h3 className="font-bold text-gray-700"><i className="fa-solid fa-file-lines mr-2"></i>{t('navComplaint')}</h3>
+                  </div>
+                  <div className="p-4">
+                    <pre className="whitespace-pre-wrap font-sans text-sm text-gray-800 bg-gray-50 p-4 rounded-lg border border-gray-200">{generateComplaintText(lang, complaintForm, t)}</pre>
+                    <button
+                      onClick={(e) => copyText(generateComplaintText(lang, complaintForm, t), e.currentTarget)}
+                      className="w-full mt-4 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 px-4 rounded-lg transition flex items-center justify-center"
+                    >
+                      <i className="fa-brands fa-line mr-2 text-lg"></i> {t('copyBtn')}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Scope Lot Preview Card */}
+                <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                  <div className="bg-indigo-50 px-4 py-3 border-b border-indigo-100 flex justify-between items-center">
+                    <h3 className="font-bold text-indigo-800"><i className="fa-solid fa-box-open mr-2"></i>{t('navScopeLot')}</h3>
+                  </div>
+                  <div className="p-4">
+                    <pre className="whitespace-pre-wrap font-sans text-sm text-gray-800 bg-gray-50 p-4 rounded-lg border border-gray-200">{generateScopeLotText(lang, scopeForm)}</pre>
+                    <button
+                      onClick={(e) => copyText(generateScopeLotText(lang, scopeForm), e.currentTarget)}
+                      className="w-full mt-4 bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 px-4 rounded-lg transition flex items-center justify-center"
+                    >
+                      <i className="fa-brands fa-line mr-2 text-lg"></i> {t('copyBtn')}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ==================== TEMPLATES TAB ==================== */}
+            {activeTab === 'template' && (
+              <div className="space-y-4 animate-fade-in">
+                <h2 className="text-lg font-bold text-gray-800 mb-4">{t('templateTabTitle')}</h2>
+
+                <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+                  <h3 className="font-bold text-gray-700 mb-2">{t('complaintTemplate')}</h3>
+                  <pre className="whitespace-pre-wrap font-sans text-sm text-gray-600 bg-gray-50 p-3 rounded border border-gray-200 mb-3">{generateComplaintText(lang, defaultComplaint, t)}</pre>
+                  <button
+                    onClick={(e) => copyText(generateComplaintText(lang, defaultComplaint, t), e.currentTarget)}
+                    className="text-sm bg-gray-200 hover:bg-gray-300 text-gray-800 py-1.5 px-3 rounded transition"
+                  >
+                    <i className="fa-regular fa-copy mr-1"></i> {t('copyBlankTemplate')}
+                  </button>
+                </div>
+
+                <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+                  <h3 className="font-bold text-gray-700 mb-2">{t('scopeTemplate')}</h3>
+                  <pre className="whitespace-pre-wrap font-sans text-sm text-gray-600 bg-gray-50 p-3 rounded border border-gray-200 mb-3">{generateScopeLotText(lang, defaultScope)}</pre>
+                  <button
+                    onClick={(e) => copyText(generateScopeLotText(lang, defaultScope), e.currentTarget)}
+                    className="text-sm bg-gray-200 hover:bg-gray-300 text-gray-800 py-1.5 px-3 rounded transition"
+                  >
+                    <i className="fa-regular fa-copy mr-1"></i> {t('copyBlankTemplate')}
+                  </button>
+                </div>
+
+                <div className="bg-blue-50 rounded-xl border border-blue-100 p-5">
+                  <h3 className="font-bold text-blue-800 mb-2">{t('guidelineSla')}</h3>
+                  <ul className="text-sm text-blue-900 space-y-2 list-disc list-inside">
+                    <li><strong>{t('sevCritical')}:</strong> {t('sevCriticalDesc')}</li>
+                    <li><strong>{t('sevMajor')}:</strong> {t('sevMajorDesc')}</li>
+                    <li><strong>{t('sevMinor')}:</strong> {t('sevMinorDesc')}</li>
+                  </ul>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    };
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
